@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CHAPAPRINT" />
-  <link id="pwaManifestLink" rel="manifest" />
+  <link id="pwaManifestLink" rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1247,23 +1247,11 @@
         if (splash) splash.classList.add('hide');
       }, 1100);
 
-      // Configuración PWA (Manifest dinámico + botón Instalar)
+      // Configuración PWA (Manifest real + Service Worker + botón Instalar)
       try {
-        const pwaIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#050806"/><circle cx="256" cy="256" r="184" fill="#090F0C" stroke="#00F58A" stroke-width="18"/><text x="256" y="274" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="62" fill="#FFFFFF">CHAPA<tspan fill="#00F58A">PRINT</tspan></text></svg>`;
-        const iconUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pwaIconSvg)}`;
-        const manifestObj = {
-          name: 'CHAPAPRINT — A4 Badge Studio',
-          short_name: 'CHAPAPRINT',
-          description: 'Diseño e impresión de chapas en A4 a 300 DPI.',
-          start_url: '.',
-          display: 'standalone',
-          background_color: '#050806',
-          theme_color: '#050806',
-          icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
-        };
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestLink = document.getElementById('pwaManifestLink');
-        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
 
         let deferredPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
