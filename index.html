@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHAPAPRINT — A4 Badge Studio</title>
+  <meta name="theme-color" content="#050806" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CHAPAPRINT" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#050806',
+            panel: '#0B110E',
+            panelAlt: '#101915',
+            borderline: '#1E2D26',
+            neon: '#00F58A',
+            'neon-hover': '#00D979',
+            'neon-dim': 'rgba(0, 245, 138, 0.12)',
+            'neon-ring': 'rgba(0, 245, 138, 0.32)',
+            cybertext: '#E6F2EC',
+            cybermuted: '#7B9488'
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          boxShadow: {
+            'neon-sm': '0 0 14px rgba(0, 245, 138, 0.14)',
+            'neon-md': '0 0 28px rgba(0, 245, 138, 0.24)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #050806;
+      color: #E6F2EC;
+      background-image:
+        radial-gradient(circle at 20% 0%, rgba(0, 245, 138, 0.08), transparent 40%),
+        linear-gradient(to right, rgba(0, 245, 138, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 245, 138, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1E2D26;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #00F58A;
+      border: 2px solid #050806;
+      box-shadow: 0 0 10px rgba(0, 245, 138, 0.6);
+      cursor: pointer;
+    }
+
+    /* Splash Screen */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #050806;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splash-screen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-logo {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      animation: popIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .splash-ring {
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: #00F58A;
+      animation: spin 1s linear infinite;
+    }
+    .splash-text {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: 0.14em;
+      color: #ffffff;
+      opacity: 0;
+      animation: fadeUp 0.5s ease 0.25s forwards;
+    }
+    .splash-text span { color: #00F58A; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.72) rotate(-8deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes fadeUp {
+      from { transform: translateY(8px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .splash-logo, .splash-ring, .splash-text { animation: none; opacity: 1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-neon selection:text-obsidian">
+
+  <!-- SPLASH SCREEN -->
+  <div id="splash-screen" aria-hidden="true">
+    <div class="splash-logo">
+      <div class="splash-ring"></div>
+      <svg viewBox="0 0 120 120" class="w-full h-full rounded-2xl shadow-neon-md" xmlns="http://www.w3.org/2000/svg">
+        <rect width="120" height="120" rx="22" fill="#050806"/>
+        <path d="M0 30H120M0 60H120M0 90H120M30 0V120M60 0V120M90 0V120" stroke="#00F58A" stroke-opacity="0.14" stroke-width="0.8"/>
+        <g transform="rotate(-14 60 60)">
+          <rect x="20" y="14" width="76" height="96" rx="4" fill="#F2F6F4" stroke="#CBD5D0" stroke-width="1"/>
+          <circle cx="44" cy="36" r="14" fill="none" stroke="#94A39C" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+          <circle cx="76" cy="88" r="14" fill="none" stroke="#94A39C" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+        </g>
+        <circle cx="76" cy="48" r="24" fill="#18201D" stroke="#00F58A" stroke-opacity="0.5" stroke-width="1.2"/>
+        <circle cx="76" cy="48" r="20" fill="#B8C4BE"/>
+        <circle cx="76" cy="48" r="15" fill="#DCE4E0"/>
+        <line x1="65" y1="39" x2="87" y2="57" stroke="#2D3B35" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="48" cy="68" r="26" fill="#090F0C" stroke="#00F58A" stroke-width="2"/>
+        <circle cx="48" cy="68" r="21" fill="none" stroke="#00F58A" stroke-opacity="0.45" stroke-width="1"/>
+        <text x="48" y="71" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="800" font-size="7.6" letter-spacing="0.4">
+          <tspan fill="#FFFFFF">CHAPA</tspan><tspan fill="#00F58A">PRINT</tspan>
+        </text>
+      </svg>
+    </div>
+    <p class="splash-text">CHAPA<span>PRINT</span></p>
+  </div>
+
+  <!-- CABECERA -->
+  <header class="sticky top-0 z-30 bg-obsidian/90 backdrop-blur-md border-b border-borderline px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-14 h-14 shrink-0 rounded-2xl border border-neon-ring bg-panel shadow-neon-sm overflow-hidden flex items-center justify-center">
+        <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+          <rect width="120" height="120" fill="#050806"/>
+          <path d="M0 30H120M0 60H120M0 90H120M30 0V120M60 0V120M90 0V120" stroke="#00F58A" stroke-opacity="0.14" stroke-width="0.8"/>
+          <g transform="rotate(-14 60 60)">
+            <rect x="20" y="14" width="76" height="96" rx="4" fill="#F2F6F4" stroke="#CBD5D0" stroke-width="1"/>
+            <circle cx="44" cy="36" r="14" fill="none" stroke="#94A39C" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+            <circle cx="76" cy="88" r="14" fill="none" stroke="#94A39C" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+          </g>
+          <circle cx="76" cy="48" r="24" fill="#18201D" stroke="#00F58A" stroke-opacity="0.5" stroke-width="1.2"/>
+          <circle cx="76" cy="48" r="20" fill="#B8C4BE"/>
+          <circle cx="76" cy="48" r="15" fill="#DCE4E0"/>
+          <line x1="65" y1="39" x2="87" y2="57" stroke="#2D3B35" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="48" cy="68" r="26" fill="#090F0C" stroke="#00F58A" stroke-width="2"/>
+          <circle cx="48" cy="68" r="21" fill="none" stroke="#00F58A" stroke-opacity="0.45" stroke-width="1"/>
+          <text x="48" y="71" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="800" font-size="7.6" letter-spacing="0.4">
+            <tspan fill="#FFFFFF">CHAPA</tspan><tspan fill="#00F58A">PRINT</tspan>
+          </text>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="font-display font-extrabold text-lg sm:text-xl tracking-wider leading-none truncate">
+          <span class="text-white">CHAPA</span><span class="text-neon">PRINT</span>
+        </div>
+        <div class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-cybermuted mt-1">
+          A4 Badge Studio · 300 DPI
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- Selector de idioma ES | EN -->
+      <div class="flex items-center bg-panelAlt border border-borderline rounded-xl p-0.5 font-mono text-[11px] font-bold">
+        <button id="langEsBtn" type="button" class="px-2.5 py-1 rounded-lg transition bg-neon text-obsidian">ES</button>
+        <button id="langEnBtn" type="button" class="px-2.5 py-1 rounded-lg transition text-cybermuted hover:text-white">EN</button>
+      </div>
+
+      <div id="headerCountBadge" class="hidden md:flex items-center gap-2 font-mono text-[11px] font-semibold bg-panelAlt text-neon px-3 py-1.5 rounded-lg border border-neon-ring">
+        <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+        <span>0 chapas</span>
+      </div>
+
+      <button id="installAppBtn" type="button" class="hidden bg-panelAlt hover:bg-borderline border border-neon-ring text-neon font-display text-xs font-bold px-3 py-2 rounded-xl transition items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+        </svg>
+        <span data-i18n="installApp">Instalar</span>
+      </button>
+
+      <button id="headerPreparePdfBtn" type="button" class="bg-neon hover:bg-neon-hover active:scale-[0.98] text-obsidian font-display text-xs sm:text-sm font-bold px-3.5 sm:px-4 py-2 rounded-xl shadow-neon-sm transition flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        <span class="hidden sm:inline" data-i18n="preparePdf">Preparar PDF</span>
+        <span class="sm:hidden">PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 max-w-[1500px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- PANEL DE CONTROLES -->
+    <aside class="lg:col-span-4 space-y-4">
+
+      <!-- 01. IMAGEN Y ENCUADRE -->
+      <section class="bg-panel border border-borderline rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-sm font-bold uppercase tracking-wider text-cybertext flex items-center gap-2">
+            <span class="font-mono text-xs text-neon">01</span> <span data-i18n="sec1Title">Imagen y encuadre</span>
+          </h2>
+          <button type="button" data-help="1" aria-label="Ayuda paso 1" class="help-btn w-6 h-6 rounded-full border border-borderline bg-panelAlt hover:border-neon hover:text-neon text-cybermuted font-mono text-xs font-bold flex items-center justify-center transition">?</button>
+        </div>
+
+        <label id="dropZone" for="fileInput" class="block border-2 border-dashed border-borderline hover:border-neon bg-panelAlt/70 rounded-xl p-4 text-center cursor-pointer transition">
+          <input id="fileInput" type="file" accept="image/*" class="hidden" />
+          <div class="text-xs font-semibold text-cybertext" data-i18n="dropTitle">Sube tu diseño o arrástralo aquí</div>
+          <div class="text-[11px] text-cybermuted mt-1" data-i18n="dropSub">PNG, JPG o WEBP · Alta resolución recomendada</div>
+        </label>
+
+        <!-- MINI-VISOR DE ENCUADRE SINCRONIZADO -->
+        <div class="bg-obsidian/80 border border-borderline rounded-xl p-3 flex flex-col items-center gap-2">
+          <div class="w-full flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-cybermuted">
+            <span data-i18n="previewLabel">Previsualización de encuadre</span>
+            <span class="text-neon" data-i18n="previewHint">Arrastra / Pellizco</span>
+          </div>
+          <div class="w-40 h-40 sm:w-44 sm:h-44 rounded-full border border-neon-ring/50 bg-white overflow-hidden shadow-inner touch-none cursor-grab active:cursor-grabbing relative">
+            <canvas id="previewCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-cybermuted" data-i18n="zoom">Zoom</span>
+              <span id="zoomLabel" class="font-mono text-neon font-semibold">100%</span>
+            </div>
+            <input id="zoomSlider" type="range" min="0.4" max="3" step="0.02" value="1" class="w-full" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-cybermuted" data-i18n="offsetX">Desplaz. X</span>
+                <span id="offsetXLabel" class="font-mono text-cybertext">0%</span>
+              </div>
+              <input id="offsetXSlider" type="range" min="-100" max="100" step="1" value="0" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-cybermuted" data-i18n="offsetY">Desplaz. Y</span>
+                <span id="offsetYLabel" class="font-mono text-cybertext">0%</span>
+              </div>
+              <input id="offsetYSlider" type="range" min="-100" max="100" step="1" value="0" class="w-full" />
+            </div>
+          </div>
+          <button id="resetCropBtn" type="button" class="w-full text-xs font-semibold bg-panelAlt hover:bg-borderline border border-borderline rounded-xl py-2 transition" data-i18n="resetCrop">
+            Centrar y reiniciar encuadre
+          </button>
+        </div>
+      </section>
+
+      <!-- 02. MEDIDAS DE LA CHAPA -->
+      <section class="bg-panel border border-borderline rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-sm font-bold uppercase tracking-wider text-cybertext flex items-center gap-2">
+            <span class="font-mono text-xs text-neon">02</span> <span data-i18n="sec2Title">Medidas (mm)</span>
+          </h2>
+          <button type="button" data-help="2" aria-label="Ayuda paso 2" class="help-btn w-6 h-6 rounded-full border border-borderline bg-panelAlt hover:border-neon hover:text-neon text-cybermuted font-mono text-xs font-bold flex items-center justify-center transition">?</button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-preset="25" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">25 mm</button>
+          <button type="button" data-preset="32" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">32 mm</button>
+          <button type="button" data-preset="38" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">38 mm</button>
+          <button type="button" data-preset="44" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">44 mm</button>
+          <button type="button" data-preset="50" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">50 mm</button>
+          <button type="button" data-preset="58" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-neon bg-neon-dim text-neon transition">58 mm</button>
+          <button type="button" data-preset="75" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">75 mm</button>
+          <button type="button" data-preset="100" class="preset-btn text-xs font-mono font-semibold py-2 rounded-xl border border-borderline bg-panelAlt hover:border-neon transition">100 mm</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="inputVisibleMm" class="block text-[10px] uppercase tracking-wider text-cybermuted mb-1" data-i18n="visibleMm">Cara visible (mm)</label>
+            <input id="inputVisibleMm" type="number" min="20" max="120" step="1" value="58" class="w-full font-mono rounded-xl border border-borderline bg-obsidian px-2.5 py-2 text-xs font-semibold text-cybertext focus:outline-none focus:border-neon" />
+          </div>
+          <div>
+            <label for="inputCutMm" class="block text-[10px] uppercase tracking-wider text-cybermuted mb-1" data-i18n="cutMm">Diámetro corte (mm)</label>
+            <input id="inputCutMm" type="number" min="25" max="140" step="1" value="70" class="w-full font-mono rounded-xl border border-borderline bg-obsidian px-2.5 py-2 text-xs font-semibold text-cybertext focus:outline-none focus:border-neon" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 03. DISTRIBUCIÓN A4 -->
+      <section class="bg-panel border border-borderline rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-sm font-bold uppercase tracking-wider text-cybertext flex items-center gap-2">
+            <span class="font-mono text-xs text-neon">03</span> <span data-i18n="sec3Title">Distribución A4</span>
+          </h2>
+          <button type="button" data-help="3" aria-label="Ayuda paso 3" class="help-btn w-6 h-6 rounded-full border border-borderline bg-panelAlt hover:border-neon hover:text-neon text-cybermuted font-mono text-xs font-bold flex items-center justify-center transition">?</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="inputGapMm" class="block text-[10px] uppercase tracking-wider text-cybermuted mb-1" data-i18n="gapMm">Separación (mm)</label>
+            <input id="inputGapMm" type="number" min="2" max="25" step="1" value="10" class="w-full font-mono rounded-xl border border-borderline bg-obsidian px-2.5 py-2 text-xs font-semibold text-cybertext focus:outline-none focus:border-neon" />
+          </div>
+          <div>
+            <label for="inputMarginMm" class="block text-[10px] uppercase tracking-wider text-cybermuted mb-1" data-i18n="marginMm">Margen hoja (mm)</label>
+            <input id="inputMarginMm" type="number" min="5" max="25" step="1" value="8" class="w-full font-mono rounded-xl border border-borderline bg-obsidian px-2.5 py-2 text-xs font-semibold text-cybertext focus:outline-none focus:border-neon" />
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between text-xs text-cybermuted bg-panelAlt border border-borderline rounded-xl px-3 py-2 cursor-pointer">
+          <span data-i18n="showGuide">Mostrar guía punteada (solo pantalla)</span>
+          <input id="toggleGuide" type="checkbox" checked class="accent-neon w-4 h-4" />
+        </label>
+
+        <label class="flex items-center justify-between text-xs text-cybermuted bg-panelAlt border border-borderline rounded-xl px-3 py-2 cursor-pointer">
+          <span data-i18n="printCutLine">Imprimir línea de corte en PDF</span>
+          <input id="toggleCutLinePdf" type="checkbox" checked class="accent-neon w-4 h-4" />
+        </label>
+
+        <label class="flex items-center justify-between text-xs text-cybermuted bg-panelAlt border border-borderline rounded-xl px-3 py-2 cursor-pointer">
+          <span data-i18n="printBleedLine">Imprimir línea de sangría en PDF</span>
+          <input id="toggleBleedLinePdf" type="checkbox" checked class="accent-neon w-4 h-4" />
+        </label>
+      </section>
+
+      <!-- 04. SANGRÍA EXTRA (BLEED) -->
+      <section class="bg-panelAlt/90 border border-neon-ring/70 rounded-2xl p-4 space-y-3 shadow-neon-sm">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-sm font-bold uppercase tracking-wider text-neon flex items-center gap-2">
+            <span class="font-mono text-xs text-cybertext">04</span> <span data-i18n="sec4Title">Sangría extra (Bleed)</span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-[10px] font-semibold bg-neon-dim text-neon border border-neon-ring px-2 py-0.5 rounded-md">0–3 MM</span>
+            <button type="button" data-help="4" aria-label="Ayuda paso 4" class="help-btn w-6 h-6 rounded-full border border-neon-ring/60 bg-obsidian hover:border-neon hover:text-neon text-cybermuted font-mono text-xs font-bold flex items-center justify-center transition">?</button>
+          </div>
+        </div>
+
+        <p class="text-xs text-cybermuted leading-relaxed" data-i18n="bleedDesc">
+          Añade un margen extra fuera de la cara visible para cortar cómodamente con cortadora circular y evitar filos blancos al doblar el borde.
+        </p>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <span class="text-cybermuted" data-i18n="bleedExtraLabel">Margen extra por lado</span>
+            <span id="bleedSliderLabel" class="font-mono font-semibold text-neon">0 mm</span>
+          </div>
+          <input id="bleedSlider" type="range" min="0" max="3" step="0.5" value="0" class="w-full" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 items-end">
+          <div>
+            <label for="inputBleedMm" class="block text-[10px] uppercase tracking-wider text-cybermuted mb-1" data-i18n="bleedExact">Exacto (mm)</label>
+            <input id="inputBleedMm" type="number" min="0" max="3" step="0.5" value="0"
+              class="w-full font-mono rounded-xl border border-neon-ring/60 bg-obsidian px-2.5 py-2 text-xs font-semibold text-neon focus:outline-none focus:border-neon" />
+          </div>
+          <div>
+            <label for="bleedColorInput" class="block text-[10px] uppercase tracking-wider text-cybermuted mb-1" data-i18n="bleedColor">Color borde</label>
+            <input id="bleedColorInput" type="color" value="#ffffff" class="w-full h-[34px] rounded-xl border border-borderline bg-obsidian p-0.5 cursor-pointer" />
+          </div>
+          <div class="text-right pb-1">
+            <div class="font-mono text-[10px] text-cybermuted uppercase" data-i18n="outerDia">Ø Exterior</div>
+            <div id="bleedTotalLabel" class="font-mono text-sm font-bold text-cybertext">70 mm</div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- VISTA PREVIA A4 -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+      <div class="bg-panel border border-borderline rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-3">
+        <div class="w-full flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display text-sm font-bold uppercase tracking-wider text-cybertext" data-i18n="a4Title">
+              Vista previa hoja A4 (210 × 297 mm)
+            </h2>
+            <p class="text-[11px] text-cybermuted mt-0.5" data-i18n="a4Sub">
+              La línea discontinua verde es solo guía visual; nunca se imprime en el PDF.
+            </p>
+          </div>
+          <span id="sheetInfoBadge" class="shrink-0 font-mono text-[11px] font-semibold bg-panelAlt text-neon border border-neon-ring px-2.5 py-1 rounded-lg">
+            0 chapas / hoja
+          </span>
+        </div>
+
+        <div class="w-full max-w-[540px] aspect-[210/297] bg-white rounded-xl overflow-hidden shadow-neon-sm border border-borderline touch-none cursor-grab active:cursor-grabbing">
+          <canvas id="a4Canvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL AYUDA POR PASO -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-neon-ring rounded-2xl max-w-md w-full p-5 space-y-4 shadow-neon-md">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.2em] text-neon" id="helpModalStep">01</div>
+          <h3 id="helpModalTitle" class="font-display font-bold text-lg text-white mt-0.5">Ayuda</h3>
+        </div>
+        <button id="closeHelpModalBtn" type="button" class="text-cybermuted hover:text-white p-1">✕</button>
+      </div>
+      <div id="helpModalBody" class="text-xs text-cybertext leading-relaxed space-y-2.5"></div>
+      <button id="okHelpModalBtn" type="button" class="w-full bg-neon hover:bg-neon-hover text-obsidian font-display font-bold text-sm py-2 rounded-xl transition" data-i18n="helpOk">
+        Entendido
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL EXPORTAR PDF -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-obsidian/80 backdrop-blur-sm p-4">
+    <div class="bg-panel border border-neon-ring rounded-2xl max-w-md w-full p-5 space-y-4 shadow-neon-md">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-display font-bold text-lg text-white" data-i18n="modalTitle">PDF listo para imprimir</h3>
+          <p class="text-xs text-cybermuted mt-0.5" data-i18n="modalSub">Exportación real A4 a 300 DPI (2480 × 3508 px) sin línea discontinua.</p>
+        </div>
+        <button id="closeModalBtn" type="button" class="text-cybermuted hover:text-white p-1">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="pdfFilenameInput" class="block text-[11px] uppercase tracking-wider text-cybermuted font-mono" data-i18n="modalFilename">Nombre de archivo único</label>
+        <div class="flex gap-2">
+          <input id="pdfFilenameInput" type="text" class="flex-1 font-mono text-xs bg-obsidian border border-borderline rounded-xl px-3 py-2 text-neon focus:outline-none focus:border-neon" />
+          <button id="copyFilenameBtn" type="button" class="bg-panelAlt hover:bg-borderline border border-borderline text-xs font-semibold px-3 py-2 rounded-xl transition" data-i18n="copyBtn">Copiar</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <button id="downloadPdfBtn" type="button" class="bg-neon hover:bg-neon-hover text-obsidian font-display font-bold text-sm py-2.5 rounded-xl shadow-neon-sm transition" data-i18n="downloadBtn">
+          Descargar PDF
+        </button>
+        <button id="sharePdfBtn" type="button" class="bg-panelAlt hover:bg-borderline border border-neon-ring text-cybertext font-display font-bold text-sm py-2.5 rounded-xl transition" data-i18n="shareBtn">
+          Compartir PDF
+        </button>
+      </div>
+      <p id="modalStatusMsg" class="text-[11px] text-center text-cybermuted min-h-[16px]"></p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const A4_W_MM = 210;
+      const A4_H_MM = 297;
+      const A4_W_PX = 2480; // 300 DPI
+      const A4_H_PX = 3508; // 300 DPI
+
+      const I18N = {
+        es: {
+          preparePdf: 'Preparar PDF',
+          installApp: 'Instalar',
+          sec1Title: 'Imagen y encuadre',
+          dropTitle: 'Sube tu diseño o arrástralo aquí',
+          dropSub: 'PNG, JPG o WEBP · Alta resolución recomendada',
+          previewLabel: 'Previsualización de encuadre',
+          previewHint: 'Arrastra / Pellizco',
+          zoom: 'Zoom',
+          offsetX: 'Desplaz. X',
+          offsetY: 'Desplaz. Y',
+          resetCrop: 'Centrar y reiniciar encuadre',
+          sec2Title: 'Medidas (mm)',
+          visibleMm: 'Cara visible (mm)',
+          cutMm: 'Diámetro corte (mm)',
+          sec3Title: 'Distribución A4',
+          gapMm: 'Separación (mm)',
+          marginMm: 'Margen hoja (mm)',
+          showGuide: 'Mostrar guía punteada (solo pantalla)',
+          printCutLine: 'Imprimir línea de corte en PDF',
+          printBleedLine: 'Imprimir línea de sangría en PDF',
+          sec4Title: 'Sangría extra (Bleed)',
+          bleedDesc: 'Añade un margen extra fuera de la cara visible para cortar cómodamente con cortadora circular y evitar filos blancos al doblar el borde.',
+          bleedExtraLabel: 'Margen extra por lado',
+          bleedExact: 'Exacto (mm)',
+          bleedColor: 'Color borde',
+          outerDia: 'Ø Exterior',
+          a4Title: 'Vista previa hoja A4 (210 × 297 mm)',
+          a4Sub: 'La línea discontinua verde es solo guía visual; nunca se imprime en el PDF.',
+          modalTitle: 'PDF listo para imprimir',
+          modalSub: 'Exportación real A4 a 300 DPI (2480 × 3508 px) sin línea discontinua.',
+          modalFilename: 'Nombre de archivo único',
+          copyBtn: 'Copiar',
+          downloadBtn: 'Descargar PDF',
+          shareBtn: 'Compartir PDF',
+          noImage: 'Sin imagen',
+          badgeOne: '1 chapa',
+          badgeMany: '{n} chapas',
+          perSheet: '/ hoja',
+          copiedMsg: 'Nombre copiado al portapapeles.',
+          downloadedMsg: 'PDF descargado correctamente.',
+          sharedMsg: 'PDF compartido.',
+          shareCancelled: 'Compartición cancelada.',
+          shareUnsupported: 'Tu navegador no permite compartir archivos directamente. Usa "Descargar PDF".',
+          filePrefix: 'repetir',
+          helpOk: 'Entendido',
+          help1Title: 'Imagen y encuadre',
+          help1Body: [
+            'Sube una imagen PNG, JPG o WEBP de buena resolución (o arrástrala al recuadro).',
+            'Encuadra directamente arrastrando con el dedo/ratón en la previsualización circular o en la hoja A4.',
+            'El área visible de la chapa será exactamente lo que quede dentro de la línea de puntos verde.',
+            'Usa el pellizco con dos dedos (en móvil/tablet), la rueda del ratón o los controles de Zoom y Desplazamiento.'
+          ],
+          help2Title: 'Medidas de la chapa (mm)',
+          help2Body: [
+            'Elige una medida estándar (25 a 100 mm) para ajustar automáticamente la cara visible y el diámetro de corte.',
+            'Cara visible (mm): es la parte frontal que se verá una vez montada la chapa (línea punteada verde en pantalla).',
+            'Diámetro corte (mm): es el círculo total de papel necesario para que la prensa doble bien el borde.'
+          ],
+          help3Title: 'Distribución A4',
+          help3Body: [
+            'Separación (mm): espacio entre chapas para poder cortar con tijera o cortadora circular sin invadir la vecina.',
+            'Margen hoja (mm): espacio libre respecto a los bordes del folio A4.',
+            'La línea de puntos verde indica el área visible que se verá en la chapa terminada; es solo una guía en pantalla y nunca se imprime en el PDF final.'
+          ],
+          help4Title: 'Sangría extra (Bleed)',
+          help4Body: [
+            'Añade de 0 a 3 mm extra fuera del diámetro de corte para evitar filos blancos al doblar el papel en la prensa.',
+            'Recomendación: si tu imagen es una fotografía o un diseño con fondo de color, añade al menos 1–2 mm de sangría y elige un color de borde acorde.',
+            'Si imprimes un logo sobre fondo blanco, puedes dejarla en 0 mm.'
+          ]
+        },
+        en: {
+          preparePdf: 'Prepare PDF',
+          installApp: 'Install',
+          sec1Title: 'Image & Framing',
+          dropTitle: 'Upload your design or drag it here',
+          dropSub: 'PNG, JPG or WEBP · High resolution recommended',
+          previewLabel: 'Framing preview',
+          previewHint: 'Drag / Pinch',
+          zoom: 'Zoom',
+          offsetX: 'Offset X',
+          offsetY: 'Offset Y',
+          resetCrop: 'Center & reset framing',
+          sec2Title: 'Dimensions (mm)',
+          visibleMm: 'Visible face (mm)',
+          cutMm: 'Cut diameter (mm)',
+          sec3Title: 'A4 Layout',
+          gapMm: 'Spacing (mm)',
+          marginMm: 'Sheet margin (mm)',
+          showGuide: 'Show dashed guide (screen only)',
+          printCutLine: 'Print cut line in PDF',
+          printBleedLine: 'Print bleed line in PDF',
+          sec4Title: 'Extra Bleed',
+          bleedDesc: 'Adds an extra margin outside the visible face for easy circle-cutter trimming and to avoid white edges when crimping.',
+          bleedExtraLabel: 'Extra margin per side',
+          bleedExact: 'Exact (mm)',
+          bleedColor: 'Edge color',
+          outerDia: 'Outer Ø',
+          a4Title: 'A4 Sheet Preview (210 × 297 mm)',
+          a4Sub: 'The green dashed line is a visual guide only; it is never printed in the PDF.',
+          modalTitle: 'PDF ready to print',
+          modalSub: 'True A4 export at 300 DPI (2480 × 3508 px) without dashed line.',
+          modalFilename: 'Unique filename',
+          copyBtn: 'Copy',
+          downloadBtn: 'Download PDF',
+          shareBtn: 'Share PDF',
+          noImage: 'No image',
+          badgeOne: '1 badge',
+          badgeMany: '{n} badges',
+          perSheet: '/ sheet',
+          copiedMsg: 'Filename copied to clipboard.',
+          downloadedMsg: 'PDF downloaded successfully.',
+          sharedMsg: 'PDF shared.',
+          shareCancelled: 'Share cancelled.',
+          shareUnsupported: 'Your browser cannot share files directly. Use "Download PDF".',
+          filePrefix: 'repeat',
+          helpOk: 'Got it',
+          help1Title: 'Image & Framing',
+          help1Body: [
+            'Upload a high-resolution PNG, JPG or WEBP image (or drag it into the box).',
+            'Frame directly by dragging with your finger/mouse on the circular preview or the A4 sheet.',
+            'The visible area of the badge will be everything inside the green dashed line.',
+            'Use two-finger pinch (mobile/tablet), mouse wheel, or the Zoom and Offset sliders.'
+          ],
+          help2Title: 'Badge Dimensions (mm)',
+          help2Body: [
+            'Pick a standard size (25 to 100 mm) to automatically set the visible face and cut diameter.',
+            'Visible face (mm): the front area visible once the badge is pressed (green dashed line on screen).',
+            'Cut diameter (mm): the full paper circle required for the press to crimp the edge properly.'
+          ],
+          help3Title: 'A4 Layout',
+          help3Body: [
+            'Spacing (mm): gap between badges so you can cut with scissors or a circle cutter without hitting the next badge.',
+            'Sheet margin (mm): safe space from the edges of the A4 sheet.',
+            'The green dashed line shows the visible area of the finished badge; it is a screen-only guide and is never printed in the final PDF.'
+          ],
+          help4Title: 'Extra Bleed',
+          help4Body: [
+            'Adds 0 to 3 mm outside the cut diameter to prevent white edges when crimping the paper.',
+            'Tip: when using a photograph or full-color background, add at least 1–2 mm of bleed and match the edge color.',
+            'If printing a logo on a white background, you can leave it at 0 mm.'
+          ]
+        }
+      };
+
+      const state = {
+        lang: localStorage.getItem('chapaprint_lang') === 'en' ? 'en' : 'es',
+        img: null,
+        zoom: 1,
+        offsetX: 0,
+        offsetY: 0,
+        visibleMm: 58,
+        cutMm: 70,
+        gapMm: 10,
+        marginMm: 8,
+        bleedMm: 0,
+        bleedColor: '#ffffff',
+        showGuide: true,
+        printCutLine: true,
+        printBleedLine: true,
+        positions: [],
+        lastPdfBlob: null
+      };
+
+      const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || I18N.es[key] || key;
+
+      const el = {
+        langEsBtn: document.getElementById('langEsBtn'),
+        langEnBtn: document.getElementById('langEnBtn'),
+        fileInput: document.getElementById('fileInput'),
+        dropZone: document.getElementById('dropZone'),
+        zoomSlider: document.getElementById('zoomSlider'),
+        zoomLabel: document.getElementById('zoomLabel'),
+        offsetXSlider: document.getElementById('offsetXSlider'),
+        offsetXLabel: document.getElementById('offsetXLabel'),
+        offsetYSlider: document.getElementById('offsetYSlider'),
+        offsetYLabel: document.getElementById('offsetYLabel'),
+        resetCropBtn: document.getElementById('resetCropBtn'),
+        inputVisibleMm: document.getElementById('inputVisibleMm'),
+        inputCutMm: document.getElementById('inputCutMm'),
+        inputGapMm: document.getElementById('inputGapMm'),
+        inputMarginMm: document.getElementById('inputMarginMm'),
+        toggleGuide: document.getElementById('toggleGuide'),
+        toggleCutLinePdf: document.getElementById('toggleCutLinePdf'),
+        toggleBleedLinePdf: document.getElementById('toggleBleedLinePdf'),
+        bleedSlider: document.getElementById('bleedSlider'),
+        bleedSliderLabel: document.getElementById('bleedSliderLabel'),
+        inputBleedMm: document.getElementById('inputBleedMm'),
+        bleedColorInput: document.getElementById('bleedColorInput'),
+        bleedTotalLabel: document.getElementById('bleedTotalLabel'),
+        headerCountBadge: document.getElementById('headerCountBadge'),
+        sheetInfoBadge: document.getElementById('sheetInfoBadge'),
+        previewCanvas: document.getElementById('previewCanvas'),
+        a4Canvas: document.getElementById('a4Canvas'),
+        installAppBtn: document.getElementById('installAppBtn'),
+        headerPreparePdfBtn: document.getElementById('headerPreparePdfBtn'),
+        helpModal: document.getElementById('helpModal'),
+        helpModalStep: document.getElementById('helpModalStep'),
+        helpModalTitle: document.getElementById('helpModalTitle'),
+        helpModalBody: document.getElementById('helpModalBody'),
+        closeHelpModalBtn: document.getElementById('closeHelpModalBtn'),
+        okHelpModalBtn: document.getElementById('okHelpModalBtn'),
+        exportModal: document.getElementById('exportModal'),
+        closeModalBtn: document.getElementById('closeModalBtn'),
+        pdfFilenameInput: document.getElementById('pdfFilenameInput'),
+        copyFilenameBtn: document.getElementById('copyFilenameBtn'),
+        downloadPdfBtn: document.getElementById('downloadPdfBtn'),
+        sharePdfBtn: document.getElementById('sharePdfBtn'),
+        modalStatusMsg: document.getElementById('modalStatusMsg')
+      };
+
+      const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+      function updateCountLabels() {
+        const count = state.positions.length;
+        const label = count === 1 ? t('badgeOne') : t('badgeMany').replace('{n}', count);
+        if (el.headerCountBadge) {
+          const span = el.headerCountBadge.querySelector('span:last-child');
+          if (span) span.textContent = label;
+        }
+        if (el.sheetInfoBadge) {
+          el.sheetInfoBadge.textContent = `${label} ${t('perSheet')}`;
+        }
+      }
+
+      function applyLanguage(lang) {
+        state.lang = lang === 'en' ? 'en' : 'es';
+        localStorage.setItem('chapaprint_lang', state.lang);
+        document.documentElement.lang = state.lang;
+
+        const isEs = state.lang === 'es';
+        el.langEsBtn.classList.toggle('bg-neon', isEs);
+        el.langEsBtn.classList.toggle('text-obsidian', isEs);
+        el.langEsBtn.classList.toggle('text-cybermuted', !isEs);
+        el.langEnBtn.classList.toggle('bg-neon', !isEs);
+        el.langEnBtn.classList.toggle('text-obsidian', !isEs);
+        el.langEnBtn.classList.toggle('text-cybermuted', isEs);
+
+        document.querySelectorAll('[data-i18n]').forEach((node) => {
+          const key = node.getAttribute('data-i18n');
+          if (key) node.textContent = t(key);
+        });
+
+        updateCountLabels();
+        renderAllCanvases();
+      }
+
+      function calculateGrid() {
+        const outerMm = state.cutMm + state.bleedMm * 2;
+        el.bleedTotalLabel.textContent = `${outerMm.toFixed(1).replace(/\.0$/, '')} mm`;
+
+        const usableW = A4_W_MM - state.marginMm * 2;
+        const usableH = A4_H_MM - state.marginMm * 2;
+
+        const cols = Math.max(0, Math.floor((usableW + state.gapMm) / (outerMm + state.gapMm)));
+        const rows = Math.max(0, Math.floor((usableH + state.gapMm) / (outerMm + state.gapMm)));
+
+        const gridW = cols * outerMm + Math.max(0, cols - 1) * state.gapMm;
+        const gridH = rows * outerMm + Math.max(0, rows - 1) * state.gapMm;
+
+        const startX = (A4_W_MM - gridW) / 2 + outerMm / 2;
+        const startY = (A4_H_MM - gridH) / 2 + outerMm / 2;
+
+        const positions = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            positions.push({
+              x: startX + c * (outerMm + state.gapMm),
+              y: startY + r * (outerMm + state.gapMm)
+            });
+          }
+        }
+        state.positions = positions;
+        updateCountLabels();
+      }
+
+      function drawBadgeImage(ctx, cx, cy, rCut) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, rCut, 0, Math.PI * 2);
+        ctx.clip();
+
+        if (state.img) {
+          const imgAspect = state.img.width / state.img.height;
+          const baseSize = rCut * 2;
+          let drawW = baseSize;
+          let drawH = baseSize;
+          if (imgAspect > 1) {
+            drawW = baseSize * imgAspect;
+          } else {
+            drawH = baseSize / imgAspect;
+          }
+          drawW *= state.zoom;
+          drawH *= state.zoom;
+          const dx = (state.offsetX / 100) * rCut;
+          const dy = (state.offsetY / 100) * rCut;
+          ctx.drawImage(state.img, cx - drawW / 2 + dx, cy - drawH / 2 + dy, drawW, drawH);
+        } else {
+          ctx.fillStyle = '#F1F5F9';
+          ctx.fillRect(cx - rCut, cy - rCut, rCut * 2, rCut * 2);
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = `600 ${Math.max(9, Math.round(rCut * 0.24))}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(t('noImage'), cx, cy);
+        }
+
+        ctx.restore();
+      }
+
+      function drawSheet(ctx, width, height, forPdf) {
+        const scaleX = width / A4_W_MM;
+        const scaleY = height / A4_H_MM;
+        const scale = Math.min(scaleX, scaleY);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+
+        const outerMm = state.cutMm + state.bleedMm * 2;
+        const rVisible = (state.visibleMm / 2) * scale;
+        const rCut = (state.cutMm / 2) * scale;
+        const rOuter = (outerMm / 2) * scale;
+
+        state.positions.forEach((pos) => {
+          const cx = pos.x * scale;
+          const cy = pos.y * scale;
+
+          if (state.bleedMm > 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+            ctx.fillStyle = state.bleedColor;
+            ctx.fill();
+            ctx.restore();
+          }
+
+          drawBadgeImage(ctx, cx, cy, rOuter);
+
+          // Línea de corte (visible por defecto, opcional en el PDF)
+          if (!forPdf || state.printCutLine) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, rCut, 0, Math.PI * 2);
+            ctx.strokeStyle = forPdf ? '#475569' : '#64748B';
+            ctx.lineWidth = forPdf ? Math.max(1.5, scale * 0.25) : Math.max(0.8, scale * 0.18);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Línea de sangría exterior (cuando bleedMm > 0, opcional en el PDF)
+          if (state.bleedMm > 0 && (!forPdf || state.printBleedLine)) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+            ctx.strokeStyle = '#EF4444';
+            ctx.lineWidth = forPdf ? Math.max(1.2, scale * 0.22) : Math.max(0.9, scale * 0.2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Guía discontinua solo en pantalla (nunca en el PDF)
+          if (!forPdf && state.showGuide) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, rVisible, 0, Math.PI * 2);
+            ctx.setLineDash([Math.max(3, scale * 1.4), Math.max(2, scale * 1)]);
+            ctx.strokeStyle = '#00C970';
+            ctx.lineWidth = Math.max(1, scale * 0.25);
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+      }
+
+      function drawPreviewCanvas() {
+        const canvas = el.previewCanvas;
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+
+        const outerMm = state.cutMm + state.bleedMm * 2;
+        const scale = (Math.min(w, h) * 0.92) / outerMm;
+        const rVisible = (state.visibleMm / 2) * scale;
+        const rCut = (state.cutMm / 2) * scale;
+        const rOuter = (outerMm / 2) * scale;
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+
+        if (state.bleedMm > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+          ctx.fillStyle = state.bleedColor;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        drawBadgeImage(ctx, cx, cy, rOuter);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, rCut, 0, Math.PI * 2);
+        ctx.strokeStyle = '#64748B';
+        ctx.lineWidth = Math.max(1, dpr);
+        ctx.stroke();
+        ctx.restore();
+
+        if (state.bleedMm > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+          ctx.strokeStyle = '#EF4444';
+          ctx.lineWidth = Math.max(1.2, dpr * 1.1);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (state.showGuide) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, rVisible, 0, Math.PI * 2);
+          ctx.setLineDash([4 * dpr, 3 * dpr]);
+          ctx.strokeStyle = '#00F58A';
+          ctx.lineWidth = Math.max(1.5, dpr * 1.4);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function renderAllCanvases() {
+        drawPreviewCanvas();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = el.a4Canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        el.a4Canvas.width = Math.round(rect.width * dpr);
+        el.a4Canvas.height = Math.round(rect.height * dpr);
+        const ctx = el.a4Canvas.getContext('2d');
+        drawSheet(ctx, el.a4Canvas.width, el.a4Canvas.height, false);
+      }
+
+      function loadImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            state.img = img;
+            renderAllCanvases();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function generateUniqueFilename() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
+        return `CHAPAPRINT_${state.visibleMm}mm_${t('filePrefix')}_${stamp}_${rand}.pdf`;
+      }
+
+      function buildPdfBlob() {
+        const offscreen = document.createElement('canvas');
+        offscreen.width = A4_W_PX;
+        offscreen.height = A4_H_PX;
+        const ctx = offscreen.getContext('2d');
+        drawSheet(ctx, A4_W_PX, A4_H_PX, true);
+        const dataUrl = offscreen.toDataURL('image/jpeg', 0.95);
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        doc.addImage(dataUrl, 'JPEG', 0, 0, A4_W_MM, A4_H_MM);
+        return doc.output('blob');
+      }
+
+      function syncBleed(val) {
+        const b = clamp(parseFloat(val) || 0, 0, 3);
+        state.bleedMm = b;
+        el.bleedSlider.value = b;
+        el.inputBleedMm.value = b;
+        el.bleedSliderLabel.textContent = `${b} mm`;
+        calculateGrid();
+        renderAllCanvases();
+      }
+
+      // Eventos de idioma
+      el.langEsBtn.addEventListener('click', () => applyLanguage('es'));
+      el.langEnBtn.addEventListener('click', () => applyLanguage('en'));
+
+      // Eventos de imagen y encuadre
+      el.fileInput.addEventListener('change', (e) => loadImageFile(e.target.files[0]));
+      el.dropZone.addEventListener('dragover', (e) => { e.preventDefault(); el.dropZone.classList.add('border-neon'); });
+      el.dropZone.addEventListener('dragleave', () => el.dropZone.classList.remove('border-neon'));
+      el.dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.dropZone.classList.remove('border-neon');
+        loadImageFile(e.dataTransfer.files[0]);
+      });
+
+      el.zoomSlider.addEventListener('input', () => {
+        state.zoom = parseFloat(el.zoomSlider.value);
+        el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+        renderAllCanvases();
+      });
+      el.offsetXSlider.addEventListener('input', () => {
+        state.offsetX = parseInt(el.offsetXSlider.value, 10);
+        el.offsetXLabel.textContent = `${state.offsetX}%`;
+        renderAllCanvases();
+      });
+      el.offsetYSlider.addEventListener('input', () => {
+        state.offsetY = parseInt(el.offsetYSlider.value, 10);
+        el.offsetYLabel.textContent = `${state.offsetY}%`;
+        renderAllCanvases();
+      });
+      el.resetCropBtn.addEventListener('click', () => {
+        state.zoom = 1; state.offsetX = 0; state.offsetY = 0;
+        el.zoomSlider.value = 1; el.offsetXSlider.value = 0; el.offsetYSlider.value = 0;
+        el.zoomLabel.textContent = '100%'; el.offsetXLabel.textContent = '0%'; el.offsetYLabel.textContent = '0%';
+        renderAllCanvases();
+      });
+
+      // Presets de medidas estándar
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.preset, 10);
+          state.visibleMm = val;
+          state.cutMm = val + 12;
+          el.inputVisibleMm.value = state.visibleMm;
+          el.inputCutMm.value = state.cutMm;
+          document.querySelectorAll('.preset-btn').forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('border-neon', active);
+            b.classList.toggle('bg-neon-dim', active);
+            b.classList.toggle('text-neon', active);
+            b.classList.toggle('border-borderline', !active);
+            b.classList.toggle('bg-panelAlt', !active);
+          });
+          calculateGrid();
+          renderAllCanvases();
+        });
+      });
+
+      // Arrastrar y zoom con pellizco (dos dedos) en móvil/tablet y rueda en PC (mini-visor y hoja A4)
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let startOffX = 0;
+      let startOffY = 0;
+      let pinchStartDist = null;
+      let pinchStartZoom = 1;
+      const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      function stopDrag() {
+        isDragging = false;
+      }
+
+      function bindPinchAndWheel(canvasEl) {
+        if (!canvasEl) return;
+
+        canvasEl.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.06 : -0.06;
+          state.zoom = clamp(parseFloat((state.zoom + delta).toFixed(2)), 0.4, 3);
+          el.zoomSlider.value = state.zoom;
+          el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+          renderAllCanvases();
+        }, { passive: false });
+
+        canvasEl.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 2) {
+            isDragging = false;
+            pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+            pinchStartZoom = state.zoom;
+          }
+        }, { passive: true });
+
+        canvasEl.addEventListener('touchmove', (e) => {
+          if (e.touches.length === 2 && pinchStartDist) {
+            e.preventDefault();
+            const dist = getTouchDist(e.touches[0], e.touches[1]);
+            const factor = dist / pinchStartDist;
+            state.zoom = clamp(parseFloat((pinchStartZoom * factor).toFixed(2)), 0.4, 3);
+            el.zoomSlider.value = state.zoom;
+            el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+            renderAllCanvases();
+          }
+        }, { passive: false });
+
+        const endPinch = (e) => {
+          if (e.touches.length < 2) pinchStartDist = null;
+        };
+        canvasEl.addEventListener('touchend', endPinch);
+        canvasEl.addEventListener('touchcancel', endPinch);
+      }
+
+      function bindDrag(canvasEl) {
+        if (!canvasEl) return;
+        canvasEl.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          startOffX = state.offsetX;
+          startOffY = state.offsetY;
+          canvasEl.setPointerCapture(e.pointerId);
+        });
+        canvasEl.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const rect = canvasEl.getBoundingClientRect();
+          const dx = ((e.clientX - dragStartX) / (rect.width / 2)) * 100;
+          const dy = ((e.clientY - dragStartY) / (rect.height / 2)) * 100;
+          state.offsetX = Math.round(clamp(startOffX + dx, -100, 100));
+          state.offsetY = Math.round(clamp(startOffY + dy, -100, 100));
+          el.offsetXSlider.value = state.offsetX;
+          el.offsetYSlider.value = state.offsetY;
+          el.offsetXLabel.textContent = `${state.offsetX}%`;
+          el.offsetYLabel.textContent = `${state.offsetY}%`;
+          renderAllCanvases();
+        });
+        canvasEl.addEventListener('pointerup', stopDrag);
+        canvasEl.addEventListener('pointercancel', stopDrag);
+      }
+
+      bindPinchAndWheel(el.previewCanvas);
+      bindPinchAndWheel(el.a4Canvas);
+      bindDrag(el.previewCanvas);
+      bindDrag(el.a4Canvas);
+
+      // Controles de medidas, distribución y sangría
+      el.inputVisibleMm.addEventListener('input', () => {
+        state.visibleMm = clamp(parseFloat(el.inputVisibleMm.value) || 58, 20, 120);
+        calculateGrid();
+        renderAllCanvases();
+      });
+      el.inputCutMm.addEventListener('input', () => {
+        state.cutMm = clamp(parseFloat(el.inputCutMm.value) || 70, 25, 140);
+        calculateGrid();
+        renderAllCanvases();
+      });
+      el.inputGapMm.addEventListener('input', () => {
+        state.gapMm = clamp(parseFloat(el.inputGapMm.value) || 10, 2, 25);
+        calculateGrid();
+        renderAllCanvases();
+      });
+      el.inputMarginMm.addEventListener('input', () => {
+        state.marginMm = clamp(parseFloat(el.inputMarginMm.value) || 8, 5, 25);
+        calculateGrid();
+        renderAllCanvases();
+      });
+      el.toggleGuide.addEventListener('change', () => {
+        state.showGuide = el.toggleGuide.checked;
+        renderAllCanvases();
+      });
+      el.toggleCutLinePdf.addEventListener('change', () => {
+        state.printCutLine = el.toggleCutLinePdf.checked;
+        state.lastPdfBlob = null;
+        renderAllCanvases();
+      });
+      el.toggleBleedLinePdf.addEventListener('change', () => {
+        state.printBleedLine = el.toggleBleedLinePdf.checked;
+        state.lastPdfBlob = null;
+        renderAllCanvases();
+      });
+      el.bleedSlider.addEventListener('input', () => syncBleed(el.bleedSlider.value));
+      el.inputBleedMm.addEventListener('input', () => syncBleed(el.inputBleedMm.value));
+      el.bleedColorInput.addEventListener('input', () => {
+        state.bleedColor = el.bleedColorInput.value;
+        renderAllCanvases();
+      });
+
+      // Modal de ayuda por paso
+      function openHelpModal(step) {
+        const title = t(`help${step}Title`);
+        const lines = I18N[state.lang][`help${step}Body`] || [];
+        el.helpModalStep.textContent = `0${step}`;
+        el.helpModalTitle.textContent = title;
+        el.helpModalBody.innerHTML = lines.map((line) => `<p class="bg-obsidian/70 border border-borderline rounded-xl px-3 py-2">${line}</p>`).join('');
+        el.helpModal.classList.remove('hidden');
+        el.helpModal.classList.add('flex');
+      }
+
+      function closeHelpModal() {
+        el.helpModal.classList.add('hidden');
+        el.helpModal.classList.remove('flex');
+      }
+
+      document.querySelectorAll('.help-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openHelpModal(btn.dataset.help));
+      });
+      el.closeHelpModalBtn.addEventListener('click', closeHelpModal);
+      el.okHelpModalBtn.addEventListener('click', closeHelpModal);
+      el.helpModal.addEventListener('click', (e) => {
+        if (e.target === el.helpModal) closeHelpModal();
+      });
+
+      // Modal de exportación PDF
+      el.headerPreparePdfBtn.addEventListener('click', () => {
+        el.pdfFilenameInput.value = generateUniqueFilename();
+        el.modalStatusMsg.textContent = '';
+        state.lastPdfBlob = null;
+        el.exportModal.classList.remove('hidden');
+        el.exportModal.classList.add('flex');
+      });
+      el.closeModalBtn.addEventListener('click', () => {
+        el.exportModal.classList.add('hidden');
+        el.exportModal.classList.remove('flex');
+      });
+      el.exportModal.addEventListener('click', (e) => {
+        if (e.target === el.exportModal) {
+          el.exportModal.classList.add('hidden');
+          el.exportModal.classList.remove('flex');
+        }
+      });
+      el.copyFilenameBtn.addEventListener('click', () => {
+        el.pdfFilenameInput.select();
+        el.pdfFilenameInput.setSelectionRange(0, 99999);
+        document.execCommand('copy');
+        el.modalStatusMsg.textContent = t('copiedMsg');
+      });
+      el.downloadPdfBtn.addEventListener('click', () => {
+        const blob = state.lastPdfBlob || buildPdfBlob();
+        state.lastPdfBlob = blob;
+        const name = (el.pdfFilenameInput.value || generateUniqueFilename()).trim();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name.endsWith('.pdf') ? name : `${name}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        el.modalStatusMsg.textContent = t('downloadedMsg');
+      });
+      el.sharePdfBtn.addEventListener('click', async () => {
+        const blob = state.lastPdfBlob || buildPdfBlob();
+        state.lastPdfBlob = blob;
+        const name = (el.pdfFilenameInput.value || generateUniqueFilename()).trim();
+        const finalName = name.endsWith('.pdf') ? name : `${name}.pdf`;
+        const file = new File([blob], finalName, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: 'CHAPAPRINT A4' });
+            el.modalStatusMsg.textContent = t('sharedMsg');
+          } catch (err) {
+            el.modalStatusMsg.textContent = t('shareCancelled');
+          }
+        } else {
+          el.modalStatusMsg.textContent = t('shareUnsupported');
+        }
+      });
+
+      window.addEventListener('resize', renderAllCanvases);
+
+      // Arranque inicial
+      calculateGrid();
+      applyLanguage(state.lang);
+
+      // Ocultar splash screen de forma garantizada
+      setTimeout(() => {
+        const splash = document.getElementById('splash-screen');
+        if (splash) splash.classList.add('hide');
+      }, 1100);
+
+      // Configuración PWA (Manifest dinámico + botón Instalar)
+      try {
+        const pwaIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#050806"/><circle cx="256" cy="256" r="184" fill="#090F0C" stroke="#00F58A" stroke-width="18"/><text x="256" y="274" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="62" fill="#FFFFFF">CHAPA<tspan fill="#00F58A">PRINT</tspan></text></svg>`;
+        const iconUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pwaIconSvg)}`;
+        const manifestObj = {
+          name: 'CHAPAPRINT — A4 Badge Studio',
+          short_name: 'CHAPAPRINT',
+          description: 'Diseño e impresión de chapas en A4 a 300 DPI.',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#050806',
+          theme_color: '#050806',
+          icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwaManifestLink');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          if (el.installAppBtn) {
+            el.installAppBtn.classList.remove('hidden');
+            el.installAppBtn.classList.add('flex');
+          }
+        });
+        if (el.installAppBtn) {
+          el.installAppBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            el.installAppBtn.classList.add('hidden');
+            el.installAppBtn.classList.remove('flex');
+          });
+        }
+        window.addEventListener('appinstalled', () => {
+          deferredPrompt = null;
+          if (el.installAppBtn) {
+            el.installAppBtn.classList.add('hidden');
+            el.installAppBtn.classList.remove('flex');
+          }
+        });
+      } catch (err) {
+        console.warn('PWA setup skipped:', err);
+      }
+    })();
+  </script>
+</body>
+</html>
