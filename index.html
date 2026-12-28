@@ -239,6 +239,28 @@
           <button type="button" data-help="1" aria-label="Ayuda paso 1" class="help-btn w-6 h-6 rounded-full border border-borderline bg-panelAlt hover:border-neon hover:text-neon text-cybermuted font-mono text-xs font-bold flex items-center justify-center transition">?</button>
         </div>
 
+        <!-- MODO: REPETIR VS UNO A UNO -->
+        <div class="grid grid-cols-2 gap-1.5 bg-obsidian/90 border border-borderline rounded-xl p-1">
+          <button id="modeRepeatBtn" type="button" class="text-xs font-display font-bold py-1.5 rounded-lg transition bg-neon text-obsidian" data-i18n="modeRepeat">
+            Repetir
+          </button>
+          <button id="modeIndividualBtn" type="button" class="text-xs font-display font-bold py-1.5 rounded-lg transition text-cybermuted hover:text-white" data-i18n="modeIndividual">
+            Uno a uno
+          </button>
+        </div>
+
+        <div id="individualSlotBar" class="hidden bg-panelAlt border border-neon-ring/50 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+          <button id="prevSlotBtn" type="button" class="w-7 h-7 rounded-lg bg-obsidian border border-borderline hover:border-neon text-cybertext text-xs font-bold flex items-center justify-center transition">‹</button>
+          <div class="text-center min-w-0">
+            <div class="font-mono text-[11px] font-bold text-neon truncate" id="selectedSlotLabel">Chapa #1</div>
+            <div class="text-[10px] text-cybermuted" data-i18n="slotHint">Pulsa una chapa en el A4</div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="clearSlotBtn" type="button" class="px-2 h-7 rounded-lg bg-obsidian border border-borderline hover:border-red-400 hover:text-red-300 text-cybermuted text-[10px] font-mono font-bold transition" data-i18n="clearSlot">Vaciar</button>
+            <button id="nextSlotBtn" type="button" class="w-7 h-7 rounded-lg bg-obsidian border border-borderline hover:border-neon text-cybertext text-xs font-bold flex items-center justify-center transition">›</button>
+          </div>
+        </div>
+
         <label id="dropZone" for="fileInput" class="block border-2 border-dashed border-borderline hover:border-neon bg-panelAlt/70 rounded-xl p-4 text-center cursor-pointer transition">
           <input id="fileInput" type="file" accept="image/*" class="hidden" />
           <div class="text-xs font-semibold text-cybertext" data-i18n="dropTitle">Sube tu diseño o arrástralo aquí</div>
@@ -480,6 +502,12 @@
           preparePdf: 'Preparar PDF',
           installApp: 'Instalar',
           sec1Title: 'Imagen y encuadre',
+          modeRepeat: 'Repetir',
+          modeIndividual: 'Uno a uno',
+          slotLabel: 'Chapa #{n}',
+          slotHint: 'Pulsa una chapa en el A4',
+          clearSlot: 'Vaciar',
+          filePrefixIndividual: 'varios',
           dropTitle: 'Sube tu diseño o arrástralo aquí',
           dropSub: 'PNG, JPG o WEBP · Alta resolución recomendada',
           previewLabel: 'Previsualización de encuadre',
@@ -552,6 +580,12 @@
           preparePdf: 'Prepare PDF',
           installApp: 'Install',
           sec1Title: 'Image & Framing',
+          modeRepeat: 'Repeat',
+          modeIndividual: 'One by one',
+          slotLabel: 'Badge #{n}',
+          slotHint: 'Click a badge on the A4',
+          clearSlot: 'Clear',
+          filePrefixIndividual: 'mixed',
           dropTitle: 'Upload your design or drag it here',
           dropSub: 'PNG, JPG or WEBP · High resolution recommended',
           previewLabel: 'Framing preview',
@@ -624,6 +658,9 @@
 
       const state = {
         lang: localStorage.getItem('chapaprint_lang') === 'en' ? 'en' : 'es',
+        mode: 'repeat', // 'repeat' | 'individual'
+        selectedSlot: 0,
+        slots: [],
         img: null,
         zoom: 1,
         offsetX: 0,
@@ -646,6 +683,13 @@
       const el = {
         langEsBtn: document.getElementById('langEsBtn'),
         langEnBtn: document.getElementById('langEnBtn'),
+        modeRepeatBtn: document.getElementById('modeRepeatBtn'),
+        modeIndividualBtn: document.getElementById('modeIndividualBtn'),
+        individualSlotBar: document.getElementById('individualSlotBar'),
+        prevSlotBtn: document.getElementById('prevSlotBtn'),
+        nextSlotBtn: document.getElementById('nextSlotBtn'),
+        clearSlotBtn: document.getElementById('clearSlotBtn'),
+        selectedSlotLabel: document.getElementById('selectedSlotLabel'),
         fileInput: document.getElementById('fileInput'),
         dropZone: document.getElementById('dropZone'),
         zoomSlider: document.getElementById('zoomSlider'),
@@ -690,6 +734,90 @@
 
       const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
+      function createEmptySlot() {
+        return {
+          img: null,
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+          bleedColor: state.bleedColor || '#ffffff'
+        };
+      }
+
+      function ensureSlots() {
+        while (state.slots.length < state.positions.length) {
+          state.slots.push(createEmptySlot());
+        }
+        if (state.positions.length === 0) {
+          state.selectedSlot = 0;
+        } else if (state.selectedSlot >= state.positions.length) {
+          state.selectedSlot = state.positions.length - 1;
+        }
+      }
+
+      function getActiveTarget() {
+        if (state.mode === 'individual') {
+          ensureSlots();
+          if (!state.slots[state.selectedSlot]) {
+            state.slots[state.selectedSlot] = createEmptySlot();
+          }
+          return state.slots[state.selectedSlot];
+        }
+        return state;
+      }
+
+      function syncControlsFromActive() {
+        const target = getActiveTarget();
+        el.zoomSlider.value = target.zoom;
+        el.zoomLabel.textContent = `${Math.round(target.zoom * 100)}%`;
+        el.offsetXSlider.value = target.offsetX;
+        el.offsetXLabel.textContent = `${target.offsetX}%`;
+        el.offsetYSlider.value = target.offsetY;
+        el.offsetYLabel.textContent = `${target.offsetY}%`;
+        el.bleedColorInput.value = target.bleedColor || '#ffffff';
+        if (el.selectedSlotLabel) {
+          el.selectedSlotLabel.textContent = t('slotLabel').replace('{n}', state.selectedSlot + 1);
+        }
+      }
+
+      function setMode(newMode) {
+        state.mode = newMode === 'individual' ? 'individual' : 'repeat';
+        const isInd = state.mode === 'individual';
+        el.modeRepeatBtn.classList.toggle('bg-neon', !isInd);
+        el.modeRepeatBtn.classList.toggle('text-obsidian', !isInd);
+        el.modeRepeatBtn.classList.toggle('text-cybermuted', isInd);
+        el.modeIndividualBtn.classList.toggle('bg-neon', isInd);
+        el.modeIndividualBtn.classList.toggle('text-obsidian', isInd);
+        el.modeIndividualBtn.classList.toggle('text-cybermuted', !isInd);
+        el.individualSlotBar.classList.toggle('hidden', !isInd);
+
+        if (isInd) {
+          ensureSlots();
+          // Si todos los huecos están vacíos y hay una imagen en modo repetir, la copiamos al hueco 1 como punto de partida
+          const hasAnySlotImg = state.slots.some((s) => s && s.img);
+          if (!hasAnySlotImg && state.img && state.slots[0]) {
+            state.slots[0] = {
+              img: state.img,
+              zoom: state.zoom,
+              offsetX: state.offsetX,
+              offsetY: state.offsetY,
+              bleedColor: state.bleedColor
+            };
+          }
+        }
+        state.lastPdfBlob = null;
+        syncControlsFromActive();
+        renderAllCanvases();
+      }
+
+      function selectSlot(index) {
+        if (state.positions.length === 0) return;
+        ensureSlots();
+        state.selectedSlot = (index + state.positions.length) % state.positions.length;
+        syncControlsFromActive();
+        renderAllCanvases();
+      }
+
       function updateCountLabels() {
         const count = state.positions.length;
         const label = count === 1 ? t('badgeOne') : t('badgeMany').replace('{n}', count);
@@ -721,6 +849,7 @@
         });
 
         updateCountLabels();
+        syncControlsFromActive();
         renderAllCanvases();
       }
 
@@ -750,17 +879,19 @@
           }
         }
         state.positions = positions;
+        ensureSlots();
         updateCountLabels();
       }
 
-      function drawBadgeImage(ctx, cx, cy, rCut) {
+      function drawBadgeImage(ctx, cx, cy, rCut, source) {
+        const src = source || getActiveTarget();
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, rCut, 0, Math.PI * 2);
         ctx.clip();
 
-        if (state.img) {
-          const imgAspect = state.img.width / state.img.height;
+        if (src && src.img) {
+          const imgAspect = src.img.width / src.img.height;
           const baseSize = rCut * 2;
           let drawW = baseSize;
           let drawH = baseSize;
@@ -769,11 +900,11 @@
           } else {
             drawH = baseSize / imgAspect;
           }
-          drawW *= state.zoom;
-          drawH *= state.zoom;
-          const dx = (state.offsetX / 100) * rCut;
-          const dy = (state.offsetY / 100) * rCut;
-          ctx.drawImage(state.img, cx - drawW / 2 + dx, cy - drawH / 2 + dy, drawW, drawH);
+          drawW *= src.zoom;
+          drawH *= src.zoom;
+          const dx = (src.offsetX / 100) * rCut;
+          const dy = (src.offsetY / 100) * rCut;
+          ctx.drawImage(src.img, cx - drawW / 2 + dx, cy - drawH / 2 + dy, drawW, drawH);
         } else {
           ctx.fillStyle = '#F1F5F9';
           ctx.fillRect(cx - rCut, cy - rCut, rCut * 2, rCut * 2);
@@ -800,20 +931,32 @@
         const rCut = (state.cutMm / 2) * scale;
         const rOuter = (outerMm / 2) * scale;
 
-        state.positions.forEach((pos) => {
+        state.positions.forEach((pos, idx) => {
           const cx = pos.x * scale;
           const cy = pos.y * scale;
+          const src = state.mode === 'individual' ? (state.slots[idx] || createEmptySlot()) : state;
 
           if (state.bleedMm > 0) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-            ctx.fillStyle = state.bleedColor;
+            ctx.fillStyle = src.bleedColor || state.bleedColor;
             ctx.fill();
             ctx.restore();
           }
 
-          drawBadgeImage(ctx, cx, cy, rOuter);
+          drawBadgeImage(ctx, cx, cy, rOuter, src);
+
+          // Resaltado del hueco seleccionado en modo "Uno a uno" (solo pantalla)
+          if (!forPdf && state.mode === 'individual' && idx === state.selectedSlot) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, rOuter + Math.max(2, scale * 0.8), 0, Math.PI * 2);
+            ctx.strokeStyle = '#00F58A';
+            ctx.lineWidth = Math.max(2.2, scale * 0.65);
+            ctx.stroke();
+            ctx.restore();
+          }
 
           // Línea de corte (visible por defecto, opcional en el PDF)
           if (!forPdf || state.printCutLine) {
@@ -875,16 +1018,18 @@
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, w, h);
 
+        const active = getActiveTarget();
+
         if (state.bleedMm > 0) {
           ctx.save();
           ctx.beginPath();
           ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-          ctx.fillStyle = state.bleedColor;
+          ctx.fillStyle = active.bleedColor || state.bleedColor;
           ctx.fill();
           ctx.restore();
         }
 
-        drawBadgeImage(ctx, cx, cy, rOuter);
+        drawBadgeImage(ctx, cx, cy, rOuter, active);
 
         ctx.save();
         ctx.beginPath();
@@ -933,12 +1078,27 @@
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
-            state.img = img;
+            const target = getActiveTarget();
+            target.img = img;
+            target.zoom = 1;
+            target.offsetX = 0;
+            target.offsetY = 0;
+            state.lastPdfBlob = null;
+            syncControlsFromActive();
             renderAllCanvases();
           };
           img.src = e.target.result;
         };
         reader.readAsDataURL(file);
+      }
+
+      function generateUniqueFilename() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
+        const modeTag = state.mode === 'individual' ? t('filePrefixIndividual') : t('filePrefix');
+        return `CHAPAPRINT_${state.visibleMm}mm_${modeTag}_${stamp}_${rand}.pdf`;
       }
 
       function generateUniqueFilename() {
@@ -976,8 +1136,25 @@
       el.langEsBtn.addEventListener('click', () => applyLanguage('es'));
       el.langEnBtn.addEventListener('click', () => applyLanguage('en'));
 
+      // Eventos de modo (Repetir vs Uno a uno)
+      el.modeRepeatBtn.addEventListener('click', () => setMode('repeat'));
+      el.modeIndividualBtn.addEventListener('click', () => setMode('individual'));
+      el.prevSlotBtn.addEventListener('click', () => selectSlot(state.selectedSlot - 1));
+      el.nextSlotBtn.addEventListener('click', () => selectSlot(state.selectedSlot + 1));
+      el.clearSlotBtn.addEventListener('click', () => {
+        if (state.mode !== 'individual') return;
+        ensureSlots();
+        state.slots[state.selectedSlot] = createEmptySlot();
+        state.lastPdfBlob = null;
+        syncControlsFromActive();
+        renderAllCanvases();
+      });
+
       // Eventos de imagen y encuadre
-      el.fileInput.addEventListener('change', (e) => loadImageFile(e.target.files[0]));
+      el.fileInput.addEventListener('change', (e) => {
+        loadImageFile(e.target.files[0]);
+        e.target.value = '';
+      });
       el.dropZone.addEventListener('dragover', (e) => { e.preventDefault(); el.dropZone.classList.add('border-neon'); });
       el.dropZone.addEventListener('dragleave', () => el.dropZone.classList.remove('border-neon'));
       el.dropZone.addEventListener('drop', (e) => {
@@ -987,8 +1164,31 @@
       });
 
       el.zoomSlider.addEventListener('input', () => {
-        state.zoom = parseFloat(el.zoomSlider.value);
-        el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+        const target = getActiveTarget();
+        target.zoom = parseFloat(el.zoomSlider.value);
+        el.zoomLabel.textContent = `${Math.round(target.zoom * 100)}%`;
+        state.lastPdfBlob = null;
+        renderAllCanvases();
+      });
+      el.offsetXSlider.addEventListener('input', () => {
+        const target = getActiveTarget();
+        target.offsetX = parseInt(el.offsetXSlider.value, 10);
+        el.offsetXLabel.textContent = `${target.offsetX}%`;
+        state.lastPdfBlob = null;
+        renderAllCanvases();
+      });
+      el.offsetYSlider.addEventListener('input', () => {
+        const target = getActiveTarget();
+        target.offsetY = parseInt(el.offsetYSlider.value, 10);
+        el.offsetYLabel.textContent = `${target.offsetY}%`;
+        state.lastPdfBlob = null;
+        renderAllCanvases();
+      });
+      el.resetCropBtn.addEventListener('click', () => {
+        const target = getActiveTarget();
+        target.zoom = 1; target.offsetX = 0; target.offsetY = 0;
+        state.lastPdfBlob = null;
+        syncControlsFromActive();
         renderAllCanvases();
       });
       el.offsetXSlider.addEventListener('input', () => {
@@ -1048,10 +1248,12 @@
 
         canvasEl.addEventListener('wheel', (e) => {
           e.preventDefault();
+          const target = getActiveTarget();
           const delta = e.deltaY < 0 ? 0.06 : -0.06;
-          state.zoom = clamp(parseFloat((state.zoom + delta).toFixed(2)), 0.4, 3);
-          el.zoomSlider.value = state.zoom;
-          el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+          target.zoom = clamp(parseFloat((target.zoom + delta).toFixed(2)), 0.4, 3);
+          el.zoomSlider.value = target.zoom;
+          el.zoomLabel.textContent = `${Math.round(target.zoom * 100)}%`;
+          state.lastPdfBlob = null;
           renderAllCanvases();
         }, { passive: false });
 
@@ -1059,18 +1261,20 @@
           if (e.touches.length === 2) {
             isDragging = false;
             pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
-            pinchStartZoom = state.zoom;
+            pinchStartZoom = getActiveTarget().zoom;
           }
         }, { passive: true });
 
         canvasEl.addEventListener('touchmove', (e) => {
           if (e.touches.length === 2 && pinchStartDist) {
             e.preventDefault();
+            const target = getActiveTarget();
             const dist = getTouchDist(e.touches[0], e.touches[1]);
             const factor = dist / pinchStartDist;
-            state.zoom = clamp(parseFloat((pinchStartZoom * factor).toFixed(2)), 0.4, 3);
-            el.zoomSlider.value = state.zoom;
-            el.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+            target.zoom = clamp(parseFloat((pinchStartZoom * factor).toFixed(2)), 0.4, 3);
+            el.zoomSlider.value = target.zoom;
+            el.zoomLabel.textContent = `${Math.round(target.zoom * 100)}%`;
+            state.lastPdfBlob = null;
             renderAllCanvases();
           }
         }, { passive: false });
@@ -1085,24 +1289,38 @@
       function bindDrag(canvasEl) {
         if (!canvasEl) return;
         canvasEl.addEventListener('pointerdown', (e) => {
+          // En modo "Uno a uno", pulsar sobre una chapa en el A4 la selecciona antes de arrastrar
+          if (canvasEl === el.a4Canvas && state.mode === 'individual' && state.positions.length > 0) {
+            const rect = canvasEl.getBoundingClientRect();
+            const xMm = ((e.clientX - rect.left) / rect.width) * A4_W_MM;
+            const yMm = ((e.clientY - rect.top) / rect.height) * A4_H_MM;
+            const outerR = (state.cutMm + state.bleedMm * 2) / 2;
+            const hitIndex = state.positions.findIndex((pos) => Math.hypot(xMm - pos.x, yMm - pos.y) <= outerR + 3);
+            if (hitIndex !== -1 && hitIndex !== state.selectedSlot) {
+              selectSlot(hitIndex);
+            }
+          }
+          const target = getActiveTarget();
           isDragging = true;
           dragStartX = e.clientX;
           dragStartY = e.clientY;
-          startOffX = state.offsetX;
-          startOffY = state.offsetY;
+          startOffX = target.offsetX;
+          startOffY = target.offsetY;
           canvasEl.setPointerCapture(e.pointerId);
         });
         canvasEl.addEventListener('pointermove', (e) => {
           if (!isDragging) return;
+          const target = getActiveTarget();
           const rect = canvasEl.getBoundingClientRect();
           const dx = ((e.clientX - dragStartX) / (rect.width / 2)) * 100;
           const dy = ((e.clientY - dragStartY) / (rect.height / 2)) * 100;
-          state.offsetX = Math.round(clamp(startOffX + dx, -100, 100));
-          state.offsetY = Math.round(clamp(startOffY + dy, -100, 100));
-          el.offsetXSlider.value = state.offsetX;
-          el.offsetYSlider.value = state.offsetY;
-          el.offsetXLabel.textContent = `${state.offsetX}%`;
-          el.offsetYLabel.textContent = `${state.offsetY}%`;
+          target.offsetX = Math.round(clamp(startOffX + dx, -100, 100));
+          target.offsetY = Math.round(clamp(startOffY + dy, -100, 100));
+          el.offsetXSlider.value = target.offsetX;
+          el.offsetYSlider.value = target.offsetY;
+          el.offsetXLabel.textContent = `${target.offsetX}%`;
+          el.offsetYLabel.textContent = `${target.offsetY}%`;
+          state.lastPdfBlob = null;
           renderAllCanvases();
         });
         canvasEl.addEventListener('pointerup', stopDrag);
@@ -1152,7 +1370,9 @@
       el.bleedSlider.addEventListener('input', () => syncBleed(el.bleedSlider.value));
       el.inputBleedMm.addEventListener('input', () => syncBleed(el.inputBleedMm.value));
       el.bleedColorInput.addEventListener('input', () => {
-        state.bleedColor = el.bleedColorInput.value;
+        const target = getActiveTarget();
+        target.bleedColor = el.bleedColorInput.value;
+        state.lastPdfBlob = null;
         renderAllCanvases();
       });
 
